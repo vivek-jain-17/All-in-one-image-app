@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Real-Time OpenCV Studio Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1e1e24; color: #fff; padding: 20px; text-align: center; margin: 0; }
+        h2 { color: #00ffcc; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .container { display: flex; max-width: 1250px; margin: auto; background: #2b2b36; padding: 25px; border-radius: 12px; box-shadow: 0px 8px 30px rgba(0,0,0,0.8); gap: 20px;}
+        
+        .controls { flex: 1.2; padding: 20px; background: #353541; border-radius: 10px; text-align: left; max-height: 85vh; overflow-y: auto; }
+        .preview-section { flex: 2; display: flex; flex-direction: column; gap: 20px; }
+        .preview { padding: 20px; background: #22222b; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed #555; position: relative; min-height: 400px; }
+        
+        .form-group { margin-bottom: 25px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #00ffcc; font-size: 14px; }
+        
+        input[type="file"] { width: 100%; padding: 10px; background: #22222b; border-radius: 6px; border: 1px solid #555; color: white; cursor: pointer; box-sizing: border-box;}
+        
+        .filter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .filter-btn { background: #444455; color: #ddd; border: 1px solid #555; border-radius: 6px; padding: 8px 5px; cursor: pointer; font-size: 12px; font-weight: bold; transition: all 0.2s ease; }
+        .filter-btn:hover { background: #666677; color: white; }
+        .filter-btn.active { border-color: #00ffcc; background: #1e1e24; color: #00ffcc; box-shadow: 0 0 8px rgba(0, 255, 204, 0.4); }
+
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: #00ffcc; }
+        .val-badge { float: right; color: #fff; font-weight: bold; background: #222; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; width: 100%; justify-content: center;}
+        .action-btn { background: #00ffcc; color: #1e1e24; border: none; padding: 10px 20px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: 0.2s; text-decoration: none; display: none; }
+        .action-btn:hover { background: #00e6b8; transform: scale(1.05); }
+        #reset-btn { background: #ff4444; color: white; display: none; }
+        #reset-btn:hover { background: #cc0000; }
+
+        .controls::-webkit-scrollbar { width: 8px; }
+        .controls::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+
+        /* --- UPDATED Before/After UI Magic CSS --- */
+        .comp-container { 
+            position: relative; 
+            display: none; /* Changed from block to inline-block in JS */
+            max-width: 100%; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        
+        /* The Original Image dictates the size of the container now */
+        #img-original { 
+            display: block; 
+            max-width: 100%; 
+            max-height: 500px; 
+            width: auto; 
+            height: auto; 
+        }
+        
+        /* The Processed Image sits perfectly on top */
+        #img-processed { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            pointer-events: none;
+            clip-path: polygon(0 0, 50% 0, 50% 100%, 0 100%); 
+        } 
+        
+        #comp-slider { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; z-index: 10; }
+        .comp-handle { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #00ffcc; z-index: 5; pointer-events: none; box-shadow: 0 0 10px rgba(0, 255, 204, 0.8); }
+        .comp-handle::after { content: '↔'; position: absolute; top: 50%; left: -14px; width: 30px; height: 30px; background: #00ffcc; color: #1e1e24; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; transform: translateY(-50%); }
+        .badge-before, .badge-after { position: absolute; bottom: 10px; padding: 5px 10px; background: rgba(0,0,0,0.7); border-radius: 4px; font-size: 12px; font-weight: bold; z-index: 8; pointer-events: none; }
+        .badge-before { right: 10px; color: #aaa; }
+        .badge-after { left: 10px; color: #00ffcc; }
+
+        /* --- Histogram CSS --- */
+        .histogram-container { background: #22222b; padding: 15px; border-radius: 10px; height: 180px; display: none; border: 1px solid #444;}
+    </style>
+</head>
+<body>
+    <div style="display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; padding-top: 10px; flex-wrap: wrap;">
+        <a href="/" style="background: #353541; color: #ddd; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; border: 1px solid #555;">🔄 Format Converter</a>
+        
+        <a href="/editor/" style="background: #00ffcc; color: #1e1e24; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; box-shadow: 0 0 10px rgba(0, 255, 204, 0.4);">🎨 OpenCV Editor</a>
+        
+        <a href="/vision/" style="background: #353541; color: #ddd; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; border: 1px solid #555;">🧠 AI Vision</a>
+    </div>
+    <h2>Live OpenCV Studio Pro</h2>
+    
+    <div class="container">
+        <div class="controls">
+            <form id="editor-form">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>1. UPLOAD IMAGE</label>
+                    <input type="file" id="image-upload" accept="image/*">
+                </div>
+
+                <div class="form-group">
+                    <label>2. ADJUSTMENTS</label>
+                    <div style="margin-bottom: 15px;"><span>Brightness</span> <span class="val-badge" id="brightness-val">0</span><input type="range" id="brightness-slider" min="-100" max="100" value="0"></div>
+                    <div style="margin-bottom: 15px;"><span>Contrast</span> <span class="val-badge" id="contrast-val">0</span><input type="range" id="contrast-slider" min="-100" max="100" value="0"></div>
+                    <div style="margin-bottom: 15px;"><span>Saturation</span> <span class="val-badge" id="saturation-val">0</span><input type="range" id="saturation-slider" min="-100" max="100" value="0"></div>
+                    <div style="margin-bottom: 5px;"><span>Temperature / Warmth</span> <span class="val-badge" id="warmth-val">0</span><input type="range" id="warmth-slider" min="-100" max="100" value="0"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>3. ALGORITHMS & FILTERS</label>
+                    <div class="filter-grid" id="filter-buttons">
+                        <button type="button" class="filter-btn active" data-filter="none">Normal</button>
+                        <button type="button" class="filter-btn" data-filter="grayscale">Grayscale</button>
+                        <button type="button" class="filter-btn" data-filter="binary_thresh">B & W</button>
+                        <button type="button" class="filter-btn" data-filter="blur">Gaussian Blur</button>
+                        <button type="button" class="filter-btn" data-filter="motion_blur">Motion Blur</button>
+                        <button type="button" class="filter-btn" data-filter="pixelate">Pixelate</button>
+                        <button type="button" class="filter-btn" data-filter="edges">Canny Edges</button>
+                        <button type="button" class="filter-btn" data-filter="neon">Neon Edges</button>
+                        <button type="button" class="filter-btn" data-filter="sketch">Pencil Sketch</button>
+                        <button type="button" class="filter-btn" data-filter="sepia">Sepia Matrix</button>
+                        <button type="button" class="filter-btn" data-filter="autumn_map">Autumn</button>
+                        <button type="button" class="filter-btn" data-filter="invert">Invert Colors</button>
+                        <button type="button" class="filter-btn" data-filter="sharpen">Sharpen</button>
+                        <button type="button" class="filter-btn" data-filter="emboss">Emboss</button>
+                        <button type="button" class="filter-btn" data-filter="hdr">HDR Enhance</button>
+                        <button type="button" class="filter-btn" data-filter="posterize">Posterize</button>
+                        <button type="button" class="filter-btn" data-filter="solarize">Solarize</button>
+                        <button type="button" class="filter-btn" data-filter="vignette">Vignette</button>
+                        <button type="button" class="filter-btn" data-filter="erosion">Erode</button>
+                        <button type="button" class="filter-btn" data-filter="dilation">Dilate</button>
+                        <button type="button" class="filter-btn" data-filter="cartoonify">Cartoonify</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="preview-section">
+            <div class="preview" id="preview-box">
+                <p id="placeholder-text" style="color: #888; font-style: italic;">Upload an image to start editing...</p>
+                
+                <div class="comp-container" id="comp-container">
+                    <img id="img-original" src="" alt="Original">
+                    <img id="img-processed" src="" alt="Processed">
+                    <div class="badge-after">After</div>
+                    <div class="badge-before">Before</div>
+                    <div class="comp-handle" id="comp-handle"></div>
+                    <input type="range" min="0" max="100" value="50" id="comp-slider">
+                </div>
+                
+                <div class="btn-group">
+                    <a class="action-btn" id="download-btn" href="#" download="edited_image.jpg">💾 Download</a>
+                    <button class="action-btn" id="reset-btn" type="button">🔄 Reset</button>
+                </div>
+            </div>
+
+            <div class="histogram-container" id="histogram-container">
+                <canvas id="rgbChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Basic Elements
+        const imageUpload = document.getElementById('image-upload');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const placeholderText = document.getElementById('placeholder-text');
+        const previewBox = document.getElementById('preview-box');
+        const downloadBtn = document.getElementById('download-btn');
+        const resetBtn = document.getElementById('reset-btn');
+
+        // Sliders & Badges
+        const sliders = [
+            { el: document.getElementById('brightness-slider'), badge: document.getElementById('brightness-val') },
+            { el: document.getElementById('contrast-slider'), badge: document.getElementById('contrast-val') },
+            { el: document.getElementById('saturation-slider'), badge: document.getElementById('saturation-val') },
+            { el: document.getElementById('warmth-slider'), badge: document.getElementById('warmth-val') }
+        ];
+
+        // Comparison Elements
+        const compContainer = document.getElementById('comp-container');
+        const imgOriginal = document.getElementById('img-original');
+        const imgProcessed = document.getElementById('img-processed');
+        const compSlider = document.getElementById('comp-slider');
+        const compHandle = document.getElementById('comp-handle');
+
+        // Chart & Histogram elements
+        const histContainer = document.getElementById('histogram-container');
+        const ctx = document.getElementById('rgbChart').getContext('2d');
+        let rgbChart = null;
+        let currentFilter = 'none';
+
+        // Initialize Chart.js
+        function initChart() {
+            rgbChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 256}, (_, i) => i),
+                    datasets: [
+                        { label: 'Red', borderColor: 'red', backgroundColor: 'rgba(255,0,0,0.1)', data: [], fill: true, pointRadius: 0, borderWidth: 1, tension: 0.4 },
+                        { label: 'Green', borderColor: 'green', backgroundColor: 'rgba(0,255,0,0.1)', data: [], fill: true, pointRadius: 0, borderWidth: 1, tension: 0.4 },
+                        { label: 'Blue', borderColor: '#0088ff', backgroundColor: 'rgba(0,136,255,0.1)', data: [], fill: true, pointRadius: 0, borderWidth: 1, tension: 0.4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 300 }, // Smooth transition
+                    scales: {
+                        x: { display: false },
+                        y: { display: false, beginAtZero: true }
+                    },
+                    plugins: { legend: { labels: { color: '#fff', boxWidth: 10 } } }
+                }
+            });
+        }
+        initChart();
+
+        // Load Original Image into Browser instantly
+        imageUpload.addEventListener('change', function(e) {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) { imgOriginal.src = e.target.result; }
+                reader.readAsDataURL(this.files[0]);
+                processImage();
+            }
+        });
+
+        // Main Backend Call
+        async function processImage() {
+            if (!imageUpload.files[0]) return;
+
+            const formData = new FormData();
+            formData.append('image', imageUpload.files[0]);
+            formData.append('filter', currentFilter);
+            sliders.forEach(s => formData.append(s.el.id.split('-')[0], s.el.value));
+            
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+            try {
+                const response = await fetch('/editor/process/', {
+                    method: 'POST', body: formData, headers: { 'X-CSRFToken': csrfToken }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    // 1. Update Processed Image
+                    imgProcessed.src = data.image;
+                    
+                    // 2. Show UI Elements
+                    placeholderText.style.display = 'none';
+                    previewBox.style.border = 'none';
+                    compContainer.style.display = 'inline-block'; // Changed to inline-block!
+                    histContainer.style.display = 'block';
+                    downloadBtn.style.display = 'inline-block';
+                    resetBtn.style.display = 'inline-block';
+                    downloadBtn.href = data.image;
+
+                    // 3. Update Chart
+                    rgbChart.data.datasets[0].data = data.hist.r;
+                    rgbChart.data.datasets[1].data = data.hist.g;
+                    rgbChart.data.datasets[2].data = data.hist.b;
+                    rgbChart.update();
+
+                }
+            } catch (error) { console.error("Fetch error:", error); }
+        }
+
+        // Comparison Slider Logic (Clipping Path Magic)
+        compSlider.addEventListener('input', (e) => {
+            const val = e.target.value;
+            imgProcessed.style.clipPath = `polygon(0 0, ${val}% 0, ${val}% 100%, 0 100%)`;
+            compHandle.style.left = `${val}%`;
+        });
+
+        // Events for Buttons & Sliders
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                processImage();
+            });
+        });
+
+        sliders.forEach(s => {
+            s.el.addEventListener('input', () => {
+                s.badge.innerText = s.el.value;
+                processImage();
+            });
+        });
+
+        // Reset
+        resetBtn.addEventListener('click', () => {
+            sliders.forEach(s => { s.el.value = 0; s.badge.innerText = "0"; });
+            filterButtons.forEach(b => b.classList.remove('active'));
+            document.querySelector('[data-filter="none"]').classList.add('active');
+            currentFilter = 'none';
+            // Reset Before/After Slider handle to 50%
+            compSlider.value = 50;
+            imgProcessed.style.clipPath = `polygon(0 0, 50% 0, 50% 100%, 0 100%)`;
+            compHandle.style.left = `50%`;
+            processImage();
+        });
+
+    </script>
+</body>
+</html>

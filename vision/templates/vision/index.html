@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Vision Tools Pro</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1e1e24; color: #fff; padding: 20px; text-align: center; margin: 0; }
+        h2 { color: #ff007f; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .container { max-width: 900px; margin: auto; background: #2b2b36; padding: 25px; border-radius: 12px; box-shadow: 0px 8px 30px rgba(0,0,0,0.8); }
+        
+        /* Tab Navigation */
+        .tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { background: #353541; color: #ddd; border: none; padding: 12px 25px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: 0.3s; }
+        .tab-btn.active { background: #ff007f; color: #fff; box-shadow: 0 0 15px rgba(255, 0, 127, 0.4); }
+        
+        /* Upload Area */
+        .upload-area { background: #22222b; padding: 30px; border-radius: 10px; border: 2px dashed #ff007f; margin-bottom: 20px; }
+        input[type="file"] { display: none; }
+        .upload-label { background: #ff007f; color: white; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; display: inline-block; transition: 0.2s;}
+        .upload-label:hover { transform: scale(1.05); }
+
+        /* Loader */
+        .loader { border: 4px solid #353541; border-top: 4px solid #ff007f; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        #status-text { color: #aaa; font-style: italic; margin-top: 10px; display: none; }
+
+        /* Preview Area */
+        .preview-container { background: #22222b; border-radius: 10px; padding: 20px; display: none; }
+        img { max-width: 100%; max-height: 500px; border-radius: 8px; box-shadow: 0px 4px 15px rgba(0,0,0,0.5); }
+        
+        .action-btn { background: #00ffcc; color: #1e1e24; border: none; padding: 12px 24px; font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: 0.2s; text-decoration: none; display: inline-block; margin-top: 20px; }
+        .action-btn:hover { background: #00e6b8; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+    <div style="display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; padding-top: 10px; flex-wrap: wrap;">
+        <a href="/" style="background: #353541; color: #ddd; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; border: 1px solid #555;">🔄 Format Converter</a>
+        
+        <a href="/editor/" style="background: #00ffcc; color: #1e1e24; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; box-shadow: 0 0 10px rgba(0, 255, 204, 0.4);">🎨 OpenCV Editor</a>
+        
+        <a href="/vision/" style="background: #353541; color: #ddd; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; border: 1px solid #555;">🧠 AI Vision</a>
+    </div>
+    <h2>🧠 Smart AI Vision Tools</h2>
+    
+    <div class="container">
+        
+        <div class="tabs">
+            <button class="tab-btn active" id="tab-bg" onclick="switchTab('bg')">✂️ AI Background Remover</button>
+            <button class="tab-btn" id="tab-face" onclick="switchTab('face')">🕵️‍♂️ Smart Face Anonymizer</button>
+        </div>
+
+        <div class="upload-area">
+            <h3 id="mode-title">Upload an image to remove background</h3>
+            <p style="color:#888; font-size: 14px; margin-bottom: 20px;">We use Deep Learning to process your images instantly.</p>
+            
+            <form id="vision-form">
+                {% csrf_token %}
+                <label for="image-upload" class="upload-label">📂 Choose Image</label>
+                <input type="file" id="image-upload" accept="image/*">
+            </form>
+
+            <div class="loader" id="loader"></div>
+            <p id="status-text">Processing via Neural Network...</p>
+        </div>
+
+        <div class="preview-container" id="preview-container">
+            <img id="image-preview" src="" alt="Result">
+            <br>
+            <a class="action-btn" id="download-btn" href="#" download="ai_result.png">💾 Download Result</a>
+        </div>
+
+    </div>
+
+    <script>
+        const imageUpload = document.getElementById('image-upload');
+        const modeTitle = document.getElementById('mode-title');
+        const loader = document.getElementById('loader');
+        const statusText = document.getElementById('status-text');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const downloadBtn = document.getElementById('download-btn');
+        
+        let currentMode = 'bg'; // 'bg' or 'face'
+
+        function switchTab(mode) {
+            currentMode = mode;
+            document.getElementById('tab-bg').classList.remove('active');
+            document.getElementById('tab-face').classList.remove('active');
+            
+            if(mode === 'bg') {
+                document.getElementById('tab-bg').classList.add('active');
+                modeTitle.innerText = "Upload an image to remove background";
+                statusText.innerText = "Processing via Neural Network (this may take a moment)...";
+                downloadBtn.download = "no_bg_image.png";
+            } else {
+                document.getElementById('tab-face').classList.add('active');
+                modeTitle.innerText = "Upload an image to auto-blur faces";
+                statusText.innerText = "Scanning for faces using Haar Cascades...";
+                downloadBtn.download = "censored_image.jpg";
+            }
+        }
+
+        imageUpload.addEventListener('change', async function() {
+            if (!this.files[0]) return;
+
+            // Show Loader, Hide Preview
+            previewContainer.style.display = 'none';
+            loader.style.display = 'block';
+            statusText.style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('image', this.files[0]);
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+            // Determine which URL to hit
+            const endpoint = currentMode === 'bg' ? '/vision/remove-bg/' : '/vision/censor-face/';
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST', body: formData, headers: { 'X-CSRFToken': csrfToken }
+                });
+
+                const data = await response.json();
+                
+                // Hide Loader
+                loader.style.display = 'none';
+                statusText.style.display = 'none';
+
+                if (data.success) {
+                    imagePreview.src = data.image;
+                    downloadBtn.href = data.image;
+                    previewContainer.style.display = 'block';
+                } else {
+                    alert("Error: " + data.error);
+                }
+            } catch (error) { 
+                console.error("Error:", error); 
+                loader.style.display = 'none';
+                statusText.style.display = 'none';
+                alert("Something went wrong during processing.");
+            }
+        });
+    </script>
+</body>
+</html>
